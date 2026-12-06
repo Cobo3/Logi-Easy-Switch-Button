@@ -58,6 +58,20 @@ It checks first that the slot exists, finds `features_cache.json` and the launch
 `logioptionsplus_agent`, and stops without changing anything if any of them is missing. Then it stops the
 agent (`launchctl bootout`), edits, and starts it again (`launchctl bootstrap`).
 
+## Different pointer speeds on each computer
+
+The mouse keeps its DPI in itself, not per computer. After a switch it arrives at the other computer
+with the previous one's DPI, and that computer's Options+ sets its own DPI only once it has seen the
+mouse again, a few seconds later. The physical Easy-Switch button behaves the same way.
+
+To avoid that, give the mouse the same DPI everywhere and set the speed difference in the operating
+system, which applies at once:
+
+1. Keep Windows at its 1:1 pointer speed (Settings → Bluetooth & devices → Mouse, the middle notch,
+   6 of 11): faster notches skip pixels.
+2. In Options+ on both computers, set the same pointer speed: the one you like on Windows.
+3. On the Mac, adjust System Settings → Mouse → Tracking speed until the pointer feels right there.
+
 ## Facts this relies on (found on 2026-12-06 in the Windows agent, Options+ 3.0 / agent build 6.4.3)
 
 - Macro type `LPS_ACTION` is 25. In `macros_endpoint_impl::_create_playstate` it gets a playstate only if
