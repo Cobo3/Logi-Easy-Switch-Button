@@ -1,7 +1,9 @@
+import json
 import unittest
 
-from easy_switch_button import (bind_easy_switch, device_of, easy_switch_card, enable_plugin_actions_beta,
-                                enable_plugin_actions_flag, slots)
+from easy_switch_button import (add_smart_actions, bind_easy_switch, device_of, easy_switch_card,
+                                easy_switch_smart_actions, enable_plugin_actions_beta, enable_plugin_actions_flag,
+                                mice, slots)
 
 THUMB = "mx-master-4-2b042_c416"
 
@@ -93,15 +95,87 @@ class PluginActionsTests(unittest.TestCase):
 
         enable_plugin_actions_beta(data)
 
-        self.assertEqual({"actionpicker": {"enabled": False}, "lps_integration": {"enabled": True}},
-                         data["beta_testing_features"])
+        self.assertEqual({"actionpicker": {"enabled": False}, "lps_integration": True}, data["beta_testing_features"])
 
     def test_beta_feature_is_enabled_when_settings_have_no_beta_features_yet(self):
         data = settings([])
 
         enable_plugin_actions_beta(data)
 
-        self.assertEqual({"lps_integration": {"enabled": True}}, data["beta_testing_features"])
+        self.assertEqual({"lps_integration": True}, data["beta_testing_features"])
+
+    def test_beta_features_stored_as_json_text_stay_json_text(self):
+        # Options+ rewrites the beta features as a JSON string once it has read them.
+        data = settings([])
+        data["beta_testing_features"] = '{"lps_integration":false,"uap":false}'
+
+        enable_plugin_actions_beta(data)
+
+        self.assertEqual({"lps_integration": True, "uap": False}, json.loads(data["beta_testing_features"]))
+
+
+def device_record(model, device_type):
+    return {"deviceModel": model, "deviceType": device_type, "slotPrefix": f"some-device-{model}"}
+
+
+class MiceTests(unittest.TestCase):
+    def test_lists_the_models_of_the_mice_options_has_seen(self):
+        data = settings([])
+        data["ever_connected_devices"] = {"devices": [device_record("2b042", "MOUSE"),
+                                                      device_record("2b378", "KEYBOARD"),
+                                                      device_record("40a2", "MOUSE")]}
+
+        self.assertEqual(["2b042", "40a2"], mice(data))
+
+    def test_no_devices_seen_means_no_mice(self):
+        self.assertEqual([], mice(settings([])))
+
+
+class SmartActionsTests(unittest.TestCase):
+    def test_one_smart_action_per_channel_each_running_its_easy_switch_card(self):
+        actions = easy_switch_smart_actions(["2b042"], platform="WIN")
+
+        self.assertEqual(["Easy-Switch to channel 1", "Easy-Switch to channel 2", "Easy-Switch to channel 3"],
+                         [action["name"] for action in actions])
+        for channel, action in enumerate(actions, start=1):
+            self.assertEqual([easy_switch_card("2b042", channel)], action["cards"])
+            self.assertEqual("WIN", action["platform"])
+
+    def test_names_say_which_mouse_when_there_are_several(self):
+        actions = easy_switch_smart_actions(["2b042", "40a2"], platform="WIN")
+
+        self.assertEqual(6, len(actions))
+        self.assertEqual("Easy-Switch 40a2 to channel 2", actions[4]["name"])
+
+    def test_ids_are_the_same_on_every_run_and_differ_between_actions(self):
+        first = [action["id"] for action in easy_switch_smart_actions(["2b042"], platform="WIN")]
+        again = [action["id"] for action in easy_switch_smart_actions(["2b042"], platform="WIN")]
+
+        self.assertEqual(first, again)
+        self.assertEqual(3, len(set(first)))
+
+    def test_adding_to_an_empty_store_creates_the_list(self):
+        macros = {"macro_infos": {}, "macros_settings_transferred": True}
+        actions = easy_switch_smart_actions(["2b042"], platform="WIN")
+
+        add_smart_actions(macros, actions)
+
+        self.assertEqual(actions, macros["macro_infos"]["macroInfos"])
+        self.assertTrue(macros["macros_settings_transferred"])
+
+    def test_adding_again_replaces_instead_of_duplicating_and_keeps_other_smart_actions(self):
+        own = {"id": "087f063f", "name": "Work Mode", "cards": []}
+        macros = {"macro_infos": {"macroInfos": [own]}}
+        add_smart_actions(macros, easy_switch_smart_actions(["2b042"], platform="WIN"))
+        renamed = easy_switch_smart_actions(["2b042"], platform="WIN")
+        renamed[0]["name"] = "renamed"
+
+        add_smart_actions(macros, renamed)
+
+        stored = macros["macro_infos"]["macroInfos"]
+        self.assertEqual(4, len(stored))
+        self.assertIn(own, stored)
+        self.assertIn("renamed", [action["name"] for action in stored])
 
 
 class SlotsTests(unittest.TestCase):

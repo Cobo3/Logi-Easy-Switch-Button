@@ -1,12 +1,14 @@
 #!/bin/bash
-# Stops Logi Options+, binds an Easy-Switch channel to a mouse button, and starts Options+ again (macOS).
-# Usage: ./bind-easy-switch-mac.sh [slot] [channel]     defaults: the MX Master 4 thumb button, channel 1 (the PC)
+# Stops Logi Options+, adds Smart Actions "Easy-Switch to channel 1" to 3 (then any button can get one from the
+# Options+ UI), optionally binds a channel straight to a button, and starts Options+ again (macOS).
+# Usage: ./bind-easy-switch-mac.sh [slot channel]     e.g. mx-master-4-2b042_c416 1
 # Run it as yourself, not with sudo: it asks for your password only to edit Options+'s feature-flag cache,
 # which lives outside your home folder. Nothing changes until every check below has passed.
 set -euo pipefail
 
-SLOT="${1:-mx-master-4-2b042_c416}"
-CHANNEL="${2:-1}"
+SLOT="${1:-}"
+CHANNEL="${2:-}"
+[ -z "$SLOT" ] || [ -n "$CHANNEL" ] || { echo "Give the channel too: $0 $SLOT <1-3>" >&2; exit 1; }
 HERE="$(cd "$(dirname "$0")" && pwd)"
 TOOL="$HERE/easy_switch_button.py"
 AGENT=logioptionsplus_agent
@@ -51,6 +53,6 @@ pgrep -x "$AGENT" >/dev/null && fail "$AGENT keeps running; something else resta
 WORK="$(mktemp -d)"
 cp "$CACHE" "$WORK/features_cache.json"
 sudo cp "$CACHE" "$CACHE.backup-$(date +%Y-%m-%d_%H-%M-%S)"
-python3 -I "$TOOL" --slot "$SLOT" --channel "$CHANNEL" --features-cache "$WORK/features_cache.json"
+python3 -I "$TOOL" ${BINDING[@]+"${BINDING[@]}"} --features-cache "$WORK/features_cache.json"
 sudo cp "$WORK/features_cache.json" "$CACHE"
 echo "Feature-flag cache updated; its backup is next to it."
