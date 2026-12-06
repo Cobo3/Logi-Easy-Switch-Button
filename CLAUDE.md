@@ -13,6 +13,9 @@ The README explains how it works and the facts it relies on; read it first.
   is started by `/Library/LaunchAgents/com.logi.optionsplus.plist` (label `com.logi.cp-dev-mgr`). `find`
   over `~/Library/Application Support` exits 1 on privacy-protected folders, even as root: with
   `set -euo pipefail` that ends the script silently, so ignore its status.
+- **Any button from the UI** (2026-12-06): the script adds Smart Actions "Easy-Switch to channel 1/2/3" to
+  `macros.db`; Options+ lists Smart Actions in every button's action list. Verified on Windows by importing
+  one through the UI and running *Try it*; not yet by a real button press, nor on macOS.
 - Open question: whether Options+ rewrites `features_cache.json` when it fetches online flags, which would
   drop `lps_beta_integration_enabled` and silently disable the button.
 

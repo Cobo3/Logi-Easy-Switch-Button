@@ -11,9 +11,8 @@ it through the Logi plugin service's action `$@Generic___@EasySwitch` with two p
 | `device`  | the device id at the end of its slot names | `2b042` for `mx-master-4-2b042_…` |
 | `channel` | the Easy-Switch channel, **counted from 0** | `"1"` = the mouse's channel 2 |
 
-Button assignments live in Options+'s `settings.db` (one row in table `data`, a JSON blob). A button's
-`macro` can be of type `LPS_ACTION`, which runs a plugin-service action; the UI never offers it for mouse
-buttons. `easy_switch_button.py` writes such a macro into a button slot:
+A card's `macro` can be of type `LPS_ACTION`, which runs a plugin-service action; the UI never offers it
+for mouse buttons:
 
 ```json
 "macro": {
@@ -23,26 +22,34 @@ buttons. `easy_switch_button.py` writes such a macro into a button slot:
 }
 ```
 
+But Options+ offers every **Smart Action** in every button's action list, and a Smart Action is a list of
+such cards. So `easy_switch_button.py` adds Smart Actions **"Easy-Switch to channel 1"**, **2** and **3**,
+each one card like the above, for every mouse Options+ has seen. Then, in Options+, pick one for any button:
+its action list shows them under *Smart Actions*. Smart Actions live in `macros.db`, next to `settings.db`
+(both one row in table `data`, a JSON blob). Running the script again replaces them rather than adding
+copies. With `--slot` it also writes the card straight into one button's slot in `settings.db`.
+
 The agent plays LPS_ACTION macros only while a beta feature is on, so the script also turns that on:
 
 - the feature flag `lps_beta_integration_enabled`, added to `featureFlags` in the agent's feature-flag
   cache, `features_cache.json` (Windows: `C:\ProgramData\LogiOptionsPlus\`); the flag is off by default and
   hides the beta feature;
-- the beta feature itself, `"beta_testing_features": {"lps_integration": {"enabled": true}}` in `settings.db`.
+- the beta feature itself, `lps_integration: true` in `beta_testing_features` in `settings.db` (Options+
+  keeps that as a JSON string, `{"lps_integration":true,...}`).
 
 Without both, a press logs `SET /macros/playback/execute failed: Invalid macro` and nothing happens.
 
-The script backs up `settings.db` and `features_cache.json` next to themselves first
-(`<name>.backup-<date>`); to undo, stop Options+ and copy the backups back. Picking another action for the
-button in the Options+ UI also undoes the button.
+The script backs up `settings.db`, `macros.db` and `features_cache.json` next to themselves first
+(`<name>.backup-<date>`); to undo, stop Options+ and copy the backups back. The Smart Actions can also be
+removed in Options+ (Smart Actions, Manage), and picking another action for a button undoes the button.
 
 ## Windows (works, 2026-12-06)
 
 In an **elevated** PowerShell (the agent is started by a SYSTEM service and its app broker runs elevated):
 
 ```powershell
-& ".\bind-easy-switch.ps1"                    # thumb button → channel 2 (the Mac)
-& ".\bind-easy-switch.ps1" -Channel 3         # or another channel
+& ".\bind-easy-switch.ps1"                                            # add the Smart Actions
+& ".\bind-easy-switch.ps1" -Slot mx-master-4-2b042_c416 -Channel 2    # and bind the thumb button to channel 2
 ```
 
 ## macOS (works, 2026-12-06)
@@ -50,11 +57,11 @@ In an **elevated** PowerShell (the agent is started by a SYSTEM service and its 
 Run, as yourself (it asks for your password once, with sudo, to write the root-owned feature-flag cache):
 
 ```sh
-bash bind-easy-switch-mac.sh                              # thumb button → channel 1 (the PC)
-bash bind-easy-switch-mac.sh mx-master-4-2b042_c416 2     # or another slot and channel
+bash bind-easy-switch-mac.sh                              # add the Smart Actions
+bash bind-easy-switch-mac.sh mx-master-4-2b042_c416 1     # and bind the thumb button to channel 1 (the PC)
 ```
 
-It checks first that the slot exists, finds `features_cache.json` and the launch agent that runs
+It checks first that the slot (if given) exists, finds `features_cache.json` and the launch agent that runs
 `logioptionsplus_agent`, and stops without changing anything if any of them is missing. Then it stops the
 agent (`launchctl bootout`), edits, and starts it again (`launchctl bootstrap`).
 
@@ -86,10 +93,15 @@ system, which applies at once:
   `parameters` (a `google.protobuf.Struct`) and `registered_action` (bool, which allows no parameters).
 - The Actions Ring's own Easy-Switch items live in the ring profile
   (`%LOCALAPPDATA%\Logi\LogiPluginService\Applications\Loupedeck72\@_defaultwin\Profiles\…\ProfileInfo.json`).
+- Smart Actions (`macros.db`, `macro_infos.macroInfos`) are `{id, name, platform, cards, ...}`; `platform`
+  is `WIN` or `OSX` (the agent's `Platform` enum: `ANY`, `WIN`, `OSX`). An exported Smart Action (Manage,
+  then its menu, Export) is the same object as JSON, and Import accepts one with an LPS_ACTION card; its
+  *Try it* plays it through `_create_playstate: type: LPS_ACTION`, like a button press.
 - macOS: the feature-flag cache is `/Library/Application Support/Logi/LogiOptionsPlus/features_cache.json`
   and the agent is started by the launch agent `/Library/LaunchAgents/com.logi.optionsplus.plist`.
 
 ## Open questions
 
+- macOS Smart Actions are untested: whether the agent there takes `platform: OSX` for them.
 - Whether Options+ rewrites `features_cache.json` when it fetches its online flags (it held through a
   restart). If the button stops working one day, check that the flag is still in that file.
