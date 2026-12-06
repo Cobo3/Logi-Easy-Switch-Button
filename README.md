@@ -67,8 +67,9 @@ mouse again, a few seconds later. The physical Easy-Switch button behaves the sa
 To avoid that, give the mouse the same DPI everywhere and set the speed difference in the operating
 system, which applies at once:
 
-1. Keep Windows at its 1:1 pointer speed (Settings → Bluetooth & devices → Mouse, the middle notch,
-   6 of 11): faster notches skip pixels.
+1. Keep Windows at its 1:1 pointer speed: 10 of 20 on the Settings → Mouse slider (6 of 11 in the
+   Control Panel's mouse properties). Each step above that multiplies the speed (11 of 20 is ×1.25) and
+   skips pixels.
 2. In Options+ on both computers, set the same pointer speed: the one you like on Windows.
 3. On the Mac, adjust System Settings → Mouse → Tracking speed until the pointer feels right there.
 
