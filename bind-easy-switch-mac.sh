@@ -20,9 +20,10 @@ command -v python3 >/dev/null && python3 -c 'import sqlite3' 2>/dev/null \
 python3 -I "$TOOL" --list | grep -q "^$SLOT " \
     || fail "no button slot $SLOT. These are the slots: $(python3 -I "$TOOL" --list)"
 
-# Check: the agent's feature-flag cache (the Windows one is in ProgramData; its Mac place is not known for sure).
-CACHE="$(sudo find "/Library/Application Support" /Users/Shared "$HOME/Library/Application Support" \
-    -name features_cache.json -path '*ptions*' 2>/dev/null | head -1)"
+# Check: the agent's feature-flag cache (on Options+ 3.0 it is /Library/Application Support/Logi/LogiOptionsPlus/).
+# find exits 1 on the folders macOS privacy protection hides from it (even from root), so its status is ignored.
+CACHE="$( { find "/Library/Application Support" /Users/Shared "$HOME/Library/Application Support" \
+    -name features_cache.json -path '*ptions*' 2>/dev/null || true; } | head -1)"
 [ -n "$CACHE" ] || fail "Options+'s features_cache.json was not found."
 echo "Feature-flag cache: $CACHE"
 

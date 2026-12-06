@@ -8,9 +8,11 @@ The README explains how it works and the facts it relies on; read it first.
 ## Status
 
 - **Windows: works** (2026-12-06, Options+ 3.0, agent build 6.4.3).
-- **macOS: `bind-easy-switch-mac.sh` has never run.** Its guesses: the location of `features_cache.json`
-  (it searches for it), the launch agent that runs `logioptionsplus_agent`, the process name, and that the
-  slot ids match Windows. It checks each before changing anything; fix the script where a guess fails.
+- **macOS: works** (2026-12-06, `bind-easy-switch-mac.sh`). The slot ids match Windows; the feature-flag
+  cache is `/Library/Application Support/Logi/LogiOptionsPlus/features_cache.json` (root-owned); the agent
+  is started by `/Library/LaunchAgents/com.logi.optionsplus.plist` (label `com.logi.cp-dev-mgr`). `find`
+  over `~/Library/Application Support` exits 1 on privacy-protected folders, even as root: with
+  `set -euo pipefail` that ends the script silently, so ignore its status.
 - Open question: whether Options+ rewrites `features_cache.json` when it fetches online flags, which would
   drop `lps_beta_integration_enabled` and silently disable the button.
 
@@ -28,3 +30,4 @@ The README explains how it works and the facts it relies on; read it first.
   `SET /macros/playback/execute failed: Invalid macro` means the beta feature gate is closed.
 - The gate chain was found by disassembling the Windows agent (`macros_endpoint_impl::_create_playstate`,
   `feature_decisions::load_json`, `BetaTestingEndpointImpl`); after an Options+ update, recheck there first.
+- When a feature or fix is finished and its tests pass, commit it and push to `main` without asking.

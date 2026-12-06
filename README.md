@@ -45,9 +45,9 @@ In an **elevated** PowerShell (the agent is started by a SYSTEM service and its 
 & ".\bind-easy-switch.ps1" -Channel 3         # or another channel
 ```
 
-## macOS (not tried yet)
+## macOS (works, 2026-12-06)
 
-Copy this folder to the Mac and run, as yourself (it asks for your password with sudo where it needs it):
+Run, as yourself (it asks for your password once, with sudo, to write the root-owned feature-flag cache):
 
 ```sh
 bash bind-easy-switch-mac.sh                              # thumb button → channel 1 (the PC)
@@ -71,6 +71,8 @@ agent (`launchctl bootout`), edits, and starts it again (`launchctl bootstrap`).
   `parameters` (a `google.protobuf.Struct`) and `registered_action` (bool, which allows no parameters).
 - The Actions Ring's own Easy-Switch items live in the ring profile
   (`%LOCALAPPDATA%\Logi\LogiPluginService\Applications\Loupedeck72\@_defaultwin\Profiles\…\ProfileInfo.json`).
+- macOS: the feature-flag cache is `/Library/Application Support/Logi/LogiOptionsPlus/features_cache.json`
+  and the agent is started by the launch agent `/Library/LaunchAgents/com.logi.optionsplus.plist`.
 
 ## Open questions
 
