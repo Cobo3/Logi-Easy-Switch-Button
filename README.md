@@ -80,6 +80,25 @@ system, which applies at once:
 2. In Options+ on both computers, set the same pointer speed: the one you like on Windows.
 3. On the Mac, adjust System Settings → Mouse → Tracking speed until the pointer feels right there.
 
+## If Options+ crashes now and then: remove the Flow pairing
+
+A mouse shared by two computers invites trying Flow. Once two computers are paired for Flow, their agents
+keep connecting to each other, even with Flow switched off. In Options+ 3.0.1033036 that has a bug: when
+such a connection fails, the agent dies (an unhandled "shared counter underflow" thrown in
+`logitech::marconi::Device::OnConnectionMgrConnectionError`; Marconi is Flow's network layer). Nothing
+starts the agent again, so the mouse loses everything Options+ does for it until Options+ is opened again.
+Here it happened about once a day.
+
+If you don't use Flow, remove the pairing: stop Options+ on both computers, delete the `flow` folder next
+to `settings.db` on each (Windows: `%LOCALAPPDATA%\LogiOptionsPlus\flow`, macOS:
+`~/Library/Application Support/LogiOptionsPlus/flow`) and start Options+ again. It recreates the folder
+without the other computer in it, and its verbose log then shows no attempt to find or reach one (checked on
+Windows, 2026-12-13). Not yet known: whether that ends the crashes for good, and whether the pairing can
+come back by itself.
+
+The agent's crashes leave no trace in the Windows event log. Their dumps are in
+`%LOCALAPPDATA%\LogiOptionsPlus\sentry_db_logioptionsplus_agent\reports\`.
+
 ## Facts this relies on (found on 2026-12-06 in the Windows agent, Options+ 3.0 / agent build 6.4.3)
 
 - Macro type `LPS_ACTION` is 25. In `macros_endpoint_impl::_create_playstate` it gets a playstate only if

@@ -18,6 +18,11 @@ The README explains how it works and the facts it relies on; read it first.
   one through the UI and running *Try it*; not yet by a real button press, nor on macOS.
 - Open question: whether Options+ rewrites `features_cache.json` when it fetches online flags, which would
   drop `lps_beta_integration_enabled` and silently disable the button.
+- **Agent crashes** (2026-12-13): the Windows agent died about once a day in Flow's network code, not in
+  anything this tool touches (README, "If Options+ crashes now and then"). The Flow pairing was removed on
+  both machines that day (`flow` folders deleted). Still to confirm: no new dump in the days after, and no
+  Mac in `flow\devices\176194_2332587052.xml` (`peer1 hostId` stays empty) after the mouse has been to the
+  Mac and back.
 
 ## Working on it
 
@@ -30,7 +35,16 @@ The README explains how it works and the facts it relies on; read it first.
 - Diagnosing a press: `logioptionsplus_agent --enable_logging` turns on verbose logging for 24 h (Windows
   logs: `%LOCALAPPDATA%\Temp\com.logi.optionsplus.agent.logs\`). A press shows as
   `programmable feature devN keys change event, cid 416 pressed`, then `_create_playstate: type: LPS_ACTION`;
-  `SET /macros/playback/execute failed: Invalid macro` means the beta feature gate is closed.
+  `SET /macros/playback/execute failed: Invalid macro` means the beta feature gate is closed. A
+  directory listing shows the growing log as 0 bytes: read it, don't trust the size.
+- Diagnosing a crash: the agent's dumps are in
+  `%LOCALAPPDATA%\LogiOptionsPlus\sentry_db_logioptionsplus_agent\reports\` (Crashpad; nothing reaches the
+  event log), with the run's history in `attachments\<id>\__sentry-breadcrumb*`. No debugger is installed;
+  a dump reads well enough in Python: unwind the crashing thread with each module's `.pdata`, take the
+  thrown type from the `0xE06D7363` record's ThrowInfo, and name the agent's functions by the strings they
+  reference (it keeps function names and source paths as log text).
+- After a crash nothing restarts the Windows agent; opening Options+ does (the agent then runs as a child
+  of the UI process, with no arguments).
 - The gate chain was found by disassembling the Windows agent (`macros_endpoint_impl::_create_playstate`,
   `feature_decisions::load_json`, `BetaTestingEndpointImpl`); after an Options+ update, recheck there first.
 - When a feature or fix is finished and its tests pass, commit it and push to `main` without asking.
