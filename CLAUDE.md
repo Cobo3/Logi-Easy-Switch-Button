@@ -20,9 +20,10 @@ The README explains how it works and the facts it relies on; read it first.
   drop `lps_beta_integration_enabled` and silently disable the button.
 - **Agent crashes** (2026-12-13): the Windows agent died about once a day in Flow's network code, not in
   anything this tool touches (README, "If Options+ crashes now and then"). The Flow pairing was removed on
-  both machines that day (`flow` folders deleted). Still to confirm: no new dump in the days after, and no
-  Mac in `flow\devices\176194_2332587052.xml` (`peer1 hostId` stays empty) after the mouse has been to the
-  Mac and back.
+  both machines that day (`flow` folders deleted) and stayed gone after the mouse went to the Mac and back:
+  each machine's `flow\devices\176194_2332587052.xml` names only itself (`hostId` of the other peers is
+  empty) and the PC's verbose log has no discovery or connection attempt. Still to confirm: no new dump in
+  the days after. If one appears, compare its stack with this one before blaming Flow again.
 
 ## Working on it
 

@@ -92,9 +92,10 @@ Here it happened about once a day.
 If you don't use Flow, remove the pairing: stop Options+ on both computers, delete the `flow` folder next
 to `settings.db` on each (Windows: `%LOCALAPPDATA%\LogiOptionsPlus\flow`, macOS:
 `~/Library/Application Support/LogiOptionsPlus/flow`) and start Options+ again. It recreates the folder
-without the other computer in it, and its verbose log then shows no attempt to find or reach one (checked on
-Windows, 2026-12-13). Not yet known: whether that ends the crashes for good, and whether the pairing can
-come back by itself.
+without the other computer in it, and its verbose log then shows no attempt to find or reach one, also
+after the mouse has been to the other computer and back (checked on Windows, 2026-12-13: each computer's
+`flow/devices/<mouse>.xml` names only itself as a peer). Not yet known: whether that ends the crashes for
+good.
 
 The agent's crashes leave no trace in the Windows event log. Their dumps are in
 `%LOCALAPPDATA%\LogiOptionsPlus\sentry_db_logioptionsplus_agent\reports\`.
