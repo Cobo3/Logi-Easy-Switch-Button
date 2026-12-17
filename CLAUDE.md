@@ -24,6 +24,10 @@ The README explains how it works and the facts it relies on; read it first.
   each machine's `flow\devices\176194_2332587052.xml` names only itself (`hostId` of the other peers is
   empty) and the PC's verbose log has no discovery or connection attempt. Still to confirm: no new dump in
   the days after. If one appears, compare its stack with this one before blaming Flow again.
+- **Agent replaced without a dump** (2026-12-17, ~14:00): Toni reported a crash, but no dump was written
+  and nothing reached the event log. The agent from logon (09:41) stayed connected to the updater until
+  14:04:06; Toni opened Options+ at 14:00:45 and it started a new agent at 14:04:05. So the old agent was
+  alive until then: hung, or ended by hand, not the Flow exception. Cause unknown.
 
 ## Working on it
 
@@ -43,7 +47,11 @@ The README explains how it works and the facts it relies on; read it first.
   event log), with the run's history in `attachments\<id>\__sentry-breadcrumb*`. No debugger is installed;
   a dump reads well enough in Python: unwind the crashing thread with each module's `.pdata`, take the
   thrown type from the `0xE06D7363` record's ThrowInfo, and name the agent's functions by the strings they
-  reference (it keeps function names and source paths as log text).
+  reference (it keeps function names and source paths as log text). Copy a dump out at once: the agent
+  prunes the database when it starts, and the 12 and 13 Dec dumps were gone by 17 Dec. To time an agent's
+  death without a dump, read the updater's breadcrumbs
+  (`sentry_db_logioptionsplus_updater\<run>.run\__sentry-breadcrumb*`): its `api_server` logs each agent
+  connecting and disconnecting.
 - After a crash nothing restarts the Windows agent; opening Options+ does (the agent then runs as a child
   of the UI process, with no arguments).
 - The gate chain was found by disassembling the Windows agent (`macros_endpoint_impl::_create_playstate`,
