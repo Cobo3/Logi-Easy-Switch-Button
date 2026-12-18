@@ -27,7 +27,17 @@ The README explains how it works and the facts it relies on; read it first.
 - **Agent replaced without a dump** (2026-12-17, ~14:00): Toni reported a crash, but no dump was written
   and nothing reached the event log. The agent from logon (09:41) stayed connected to the updater until
   14:04:06; Toni opened Options+ at 14:00:45 and it started a new agent at 14:04:05. So the old agent was
-  alive until then: hung, or ended by hand, not the Flow exception. Cause unknown.
+  alive until then: hung, or ended by hand, not the Flow exception. Cause unknown; most likely the backlog
+  below.
+- **Agent an hour behind, buttons dead** (2026-12-18, 19:50, Options+ 3.10): no crash, no dump, agent idle
+  on CPU. Its process watcher turns every process start and stop into an `/applications/event/raw` job, and
+  each costs ~0.5 s (profile re-evaluation; chrome.exe matches the Chrome app profile). Parallel Claude
+  sessions running vitest workers and Playwright Chrome spawn processes faster than that, so at 19:52 the
+  log was handling events stamped 18:45 and the `profiles_v2` queue showed one `SET /v2/trigger/event`
+  pending throughout; presses of remapped buttons wait behind the backlog (a queued thumb press could switch
+  the mouse much later). Sign in a verbose log: `Queue ... busy processing other job` with the event's
+  `time:` field far behind the line's own time. Restarting the agent clears it; it returns while the churn
+  lasts.
 
 ## Working on it
 
