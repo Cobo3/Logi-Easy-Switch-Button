@@ -29,15 +29,21 @@ The README explains how it works and the facts it relies on; read it first.
   14:04:06; Toni opened Options+ at 14:00:45 and it started a new agent at 14:04:05. So the old agent was
   alive until then: hung, or ended by hand, not the Flow exception. Cause unknown; most likely the backlog
   below.
-- **Agent an hour behind, buttons dead** (2026-12-18, 19:50, Options+ 3.10): no crash, no dump, agent idle
-  on CPU. Its process watcher turns every process start and stop into an `/applications/event/raw` job, and
-  each costs ~0.5 s (profile re-evaluation; chrome.exe matches the Chrome app profile). Parallel Claude
-  sessions running vitest workers and Playwright Chrome spawn processes faster than that, so at 19:52 the
-  log was handling events stamped 18:45 and the `profiles_v2` queue showed one `SET /v2/trigger/event`
-  pending throughout; presses of remapped buttons wait behind the backlog (a queued thumb press could switch
-  the mouse much later). Sign in a verbose log: `Queue ... busy processing other job` with the event's
-  `time:` field far behind the line's own time. Restarting the agent clears it; it returns while the churn
-  lasts.
+- **Agent minutes behind, buttons dead** (2026-12-18, 19:50, Options+ 3.10): no crash, no dump, agent
+  idle on CPU. Its process watcher turns every process start and stop into an `/applications/event/raw`
+  job, and each costs ~0.5 s (profile re-evaluation; chrome.exe matches the Chrome app profile). Parallel
+  Claude sessions running vitest workers and Playwright Chrome spawn processes faster than that: at 19:52
+  local the log was firing events stamped 18:45:37 **UTC** (the `time:` field and the log's file name are
+  UTC, its lines local), so ~6 min behind and growing. `SET /v2/trigger/event` is a button press or release
+  (`on_trigger_event: slot_id=..., state=1/2`); one release was handled 24 s late, and while a press is
+  pending the agent drops app switches (`There are pending tasks. Cannot process foreground application
+  event!`). Restarting the agent clears it; it returns while the churn lasts. Hence the watchdog (README).
+- **Watchdog** (2026-12-18): `options_plus_watchdog.py`, installed by `install-watchdog.ps1` as an elevated
+  logon task. The agent's pipe (`\\.\pipe\logitech_kiros_agent-<hash>`, frames: u32 LE total, u32 BE 4,
+  `json`, u32 BE length, JSON `{msgId, verb, path, payload}`) rejects our clients ("failed security
+  check"), so the probe reads the verbose log instead. `--disable_logging` deletes the log. Probe verified
+  live (agent noticed the marker in 4-6 s, both with logging off and already on); the elevated restart
+  path not yet seen running from the task.
 
 ## Working on it
 

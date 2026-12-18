@@ -100,6 +100,32 @@ good.
 The agent's crashes leave no trace in the Windows event log. Their dumps are in
 `%LOCALAPPDATA%\LogiOptionsPlus\sentry_db_logioptionsplus_agent\reports\`.
 
+## Restarting the agent when it dies or falls behind (Windows)
+
+On macOS, launchd starts the agent again after a crash. On Windows nothing does, and a crash is not the only way
+to lose the buttons: the agent turns every process start and stop on the computer into a job, at about half a
+second each. When something starts processes faster than that (parallel test runners, browser automation), the
+agent falls minutes behind, button presses are handled late, and it ignores app switches ("There are pending
+tasks. Cannot process foreground application event!"), so per-app profiles stop following the window in front.
+
+`options_plus_watchdog.py` checks once a minute that the agent runs, and every five minutes that it still
+reacts: it starts a hidden marker process (`ping`) and waits up to two minutes for the agent's verbose log to
+show it noticing that process. The log is the only way to see into the agent: its pipe refuses clients not
+signed by Logitech. Verbose logging is on only during the probe, because it grows by about 50 MB an hour under
+load. Turning it off deletes the log. If something else had it on already, the watchdog leaves it on. Two misses
+in a row (agent gone, or probe failed) restart Options+, at most once every ten minutes. Nothing happens while
+the updater service is stopped or an installer runs: then Options+ was stopped on purpose.
+
+Install it from an elevated PowerShell in this folder (`-Uninstall` removes it):
+
+```powershell
+.\install-watchdog.ps1
+```
+
+It registers the scheduled task "Options+ watchdog": at logon, elevated (the updater service runs as SYSTEM),
+no window. What it did is in `%LOCALAPPDATA%\LogiOptionsPlusWatchdog\watchdog.log`. One probe on demand, no
+elevation needed: `python options_plus_watchdog.py --probe`.
+
 ## Facts this relies on (found on 2026-12-06 in the Windows agent, Options+ 3.0 / agent build 6.4.3)
 
 - Macro type `LPS_ACTION` is 25. In `macros_endpoint_impl::_create_playstate` it gets a playstate only if
