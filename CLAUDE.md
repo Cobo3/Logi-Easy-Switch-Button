@@ -42,8 +42,10 @@ The README explains how it works and the facts it relies on; read it first.
   logon task. The agent's pipe (`\\.\pipe\logitech_kiros_agent-<hash>`, frames: u32 LE total, u32 BE 4,
   `json`, u32 BE length, JSON `{msgId, verb, path, payload}`) rejects our clients ("failed security
   check"), so the probe reads the verbose log instead. `--disable_logging` deletes the log. Probe verified
-  live (agent noticed the marker in 4-6 s, both with logging off and already on); the elevated restart
-  path not yet seen running from the task.
+  live (agent noticed the marker in 4-14 s, both with logging off and already on). Restart verified from
+  the installed task (20:18): agent ended by hand, watchdog restarted Options+ 80 s later (two 1-min checks
+  + ~10 s restart); new agent, broker, updater and plugin service, the mouse in `devices.json`, the beta flag
+  kept. Installed on COBOPC 2026-12-18. Still to see: a restart on a real hang or backlog.
 
 ## Working on it
 
