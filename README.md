@@ -45,11 +45,13 @@ removed in Options+ (Smart Actions, Manage), and picking another action for a bu
 
 ## Windows (works, 2026-12-06)
 
-In an **elevated** PowerShell (the agent is started by a SYSTEM service and its app broker runs elevated):
+In an **elevated** PowerShell (the agent is started by a SYSTEM service and its app broker runs elevated).
+Windows' default execution policy refuses unsigned scripts, so run them through `-ExecutionPolicy Bypass`, which
+lifts it for that one run only:
 
 ```powershell
-& ".\bind-easy-switch.ps1"                                            # add the Smart Actions
-& ".\bind-easy-switch.ps1" -Slot mx-master-4-2b042_c416 -Channel 2    # and bind the thumb button to channel 2
+powershell -ExecutionPolicy Bypass -File .\bind-easy-switch.ps1                                         # add the Smart Actions
+powershell -ExecutionPolicy Bypass -File .\bind-easy-switch.ps1 -Slot mx-master-4-2b042_c416 -Channel 2  # and bind the thumb button to channel 2
 ```
 
 ## macOS (works, 2026-12-06)
@@ -119,7 +121,7 @@ the updater service is stopped or an installer runs: then Options+ was stopped o
 Install it from an elevated PowerShell in this folder (`-Uninstall` removes it):
 
 ```powershell
-.\install-watchdog.ps1
+powershell -ExecutionPolicy Bypass -File .\install-watchdog.ps1
 ```
 
 It registers the scheduled task "Options+ watchdog": at logon, elevated (the updater service runs as SYSTEM),
