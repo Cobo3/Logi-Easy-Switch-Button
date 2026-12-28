@@ -114,7 +114,9 @@ tasks. Cannot process foreground application event!"), so per-app profiles stop 
 reacts: it starts a hidden marker process (`ping`) and waits up to two minutes for the agent's verbose log to
 show it noticing that process. The log is the only way to see into the agent: its pipe refuses clients not
 signed by Logitech. Verbose logging is on only during the probe, because it grows by about 50 MB an hour under
-load. Turning it off deletes the log. If something else had it on already, the watchdog leaves it on. Two misses
+load. Turning it off deletes the log, but first zips it onto the Desktop
+(`LogiOptionsPlus-<UTC time>-logs.zip.log`, also when you run `--disable_logging` yourself); the watchdog removes
+the export its own probe causes. If something else had it on already, the watchdog leaves it on. Two misses
 in a row (agent gone, or probe failed) restart Options+, at most once every ten minutes. Nothing happens while
 the updater service is stopped or an installer runs: then Options+ was stopped on purpose.
 

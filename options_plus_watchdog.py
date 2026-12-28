@@ -3,7 +3,8 @@
 Checks once a minute that the agent runs, and every few minutes that it still reacts: it starts a harmless marker
 process and waits for the agent's verbose log to show the agent noticing it. That log is the only window into the
 agent (its pipe refuses clients that aren't Logitech's), and it grows by ~50 MB an hour under load, so logging is
-on only during a probe, unless something else turned it on.
+on only during a probe, unless something else turned it on. Turning it off makes Options+ zip the log onto the
+desktop, so the watchdog removes that export.
 
 Runs elevated (restarting needs the updater service, which runs as SYSTEM), started at logon by the scheduled task
 that install-watchdog.ps1 registers. Its own log: %LOCALAPPDATA%\\LogiOptionsPlusWatchdog\\watchdog.log.
@@ -28,6 +29,7 @@ STOPPED_WITH_OPTIONS_PLUS = ("logioptionsplus", "logipluginservice")  # image na
 CHECK_EVERY = timedelta(minutes=1)
 PROBE_EVERY = timedelta(minutes=5)
 PROBE_TIMEOUT = timedelta(minutes=2)
+LOG_EXPORTS = "LogiOptionsPlus-*-logs.zip.log"  # what --disable_logging leaves on the desktop
 
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 LINE_TIME = re.compile(r"^\[(\d{4}-\d\d-\d\d)\] \[(\d\d:\d\d:\d\d\.\d{3})\]", re.MULTILINE)
@@ -162,6 +164,23 @@ def tell_agent(flag: str) -> bool:
         return False
 
 
+def desktop() -> Path:
+    import winreg
+    with winreg.OpenKey(winreg.HKEY_CURRENT_USER,
+                        r"Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders") as key:
+        return Path(os.path.expandvars(winreg.QueryValueEx(key, "Desktop")[0]))
+
+
+def disable_logging(desktop_folder: Path, tell=tell_agent):
+    """--disable_logging also zips the logs onto the desktop: remove the export it causes."""
+    before = set(desktop_folder.glob(LOG_EXPORTS))
+    try:
+        tell("--disable_logging")
+    finally:
+        for export in set(desktop_folder.glob(LOG_EXPORTS)) - before:
+            export.unlink()
+
+
 def probe(agent_pid: int, say) -> bool:
     """Whether the agent notices a new process within PROBE_TIMEOUT."""
     last = last_log_time(tail(agent_log(agent_pid)))
@@ -193,7 +212,7 @@ def probe(agent_pid: int, say) -> bool:
             marker.kill()
     finally:
         if not logging_was_on:
-            tell_agent("--disable_logging")
+            disable_logging(desktop())
 
 
 def restart_options_plus(say):

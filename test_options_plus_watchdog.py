@@ -1,7 +1,9 @@
+import tempfile
 import unittest
 from datetime import datetime, timedelta
+from pathlib import Path
 
-from options_plus_watchdog import Decider, Observation, last_log_time, marker_seen
+from options_plus_watchdog import Decider, Observation, disable_logging, last_log_time, marker_seen
 
 T0 = datetime(2026, 12, 18, 20, 0, 0)
 HEALTHY = Observation(service_running=True, updating=False, agent_running=True)
@@ -100,6 +102,38 @@ class LogTests(unittest.TestCase):
 
     def test_last_log_time_of_text_without_lines_is_none(self):
         self.assertIsNone(last_log_time('  process_id: 1\n'))
+
+
+class DisableLoggingTests(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.desktop = Path(folder.name)
+        self.old = self.desktop / "LogiOptionsPlus-20261219T141823-logs.zip.log"
+        self.old.write_text("asked for by hand")
+        self.new = self.desktop / "LogiOptionsPlus-20261228T080935-logs.zip.log"
+
+    def test_the_export_it_causes_is_removed_and_nothing_else(self):
+        other = self.desktop / "notes.log"
+
+        def agent(flag):
+            self.assertEqual(flag, "--disable_logging")
+            self.new.write_text("export")
+            other.write_text("unrelated")
+
+        disable_logging(self.desktop, agent)
+
+        self.assertEqual(sorted(self.desktop.iterdir()), sorted([self.old, other]))
+
+    def test_the_export_is_removed_even_if_the_command_fails(self):
+        def agent(flag):
+            self.new.write_text("half an export")
+            raise OSError("boom")
+
+        with self.assertRaises(OSError):
+            disable_logging(self.desktop, agent)
+
+        self.assertEqual(list(self.desktop.iterdir()), [self.old])
 
 
 if __name__ == "__main__":
