@@ -111,10 +111,11 @@ agent falls minutes behind, button presses are handled late, and it ignores app 
 tasks. Cannot process foreground application event!"), so per-app profiles stop following the window in front.
 
 `options_plus_watchdog.py` checks once a minute that the agent runs, and every five minutes that it still
-reacts: it starts a hidden marker process (`ping`) and waits up to two minutes for the agent's verbose log to
-show it noticing that process. The log is the only way to see into the agent: its pipe refuses clients not
-signed by Logitech. Verbose logging is on only during the probe, because it grows by about 50 MB an hour under
-load. Turning it off deletes the log, but first zips it onto the Desktop
+keeps up: it starts a hidden marker process (`ping`) and waits up to two minutes for the agent's verbose log to
+show it noticing that process. It is also a miss when the log shows events fired more than two minutes after
+they happened, or a button press still pending from the probe before: the presses after it wait behind it.
+The log is the only way to see into the agent: its pipe refuses clients not signed by Logitech. Verbose
+logging is on only during the probe, because it grows by about 50 MB an hour under load. Turning it off deletes the log, but first zips it onto the Desktop
 (`LogiOptionsPlus-<UTC time>-logs.zip.log`, also when you run `--disable_logging` yourself); the watchdog removes
 the export its own probe causes. If something else had it on already, the watchdog leaves it on. Two misses
 in a row (agent gone, or probe failed) restart Options+, at most once every ten minutes. Nothing happens while

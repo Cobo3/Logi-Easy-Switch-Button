@@ -1,9 +1,11 @@
 import tempfile
+import threading
 import unittest
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from options_plus_watchdog import Decider, Observation, disable_logging, last_log_time, marker_seen
+from options_plus_watchdog import (Decider, Observation, disable_logging, last_log_time, marker_seen,
+                                   pending_press, worst_delay)
 
 T0 = datetime(2026, 12, 18, 20, 0, 0)
 HEALTHY = Observation(service_running=True, updating=False, agent_running=True)
@@ -88,6 +90,22 @@ time: "20261218T190358.974993"
 [2026-12-18] [20:04:00.587] [ControllerImplLogger:30248] [error] [profiles_v2_endpoint_impl.cpp:4093] [0 ms] There are pending tasks.
 """
 
+FIRED_AT = datetime(2026, 12, 28, 17, 11, 15, tzinfo=timezone.utc)
+
+
+def fired(source, at, happened):
+    """An event as the agent logs it: the line in local time, the event's own stamp in UTC."""
+    return (f"[{at.astimezone():%Y-%m-%d}] [{at.astimezone():%H:%M:%S}.469] [ControllerImplLogger:38176] [debug] [{source}] "
+            "[0 ms] Process watcher: ref_count returns to 1. Firing application event: type: APPLICATION_START\n"
+            'application {\n  name: "bash.exe"\n  process_id: 38664\n}\n'
+            f'time: "{happened:%Y%m%dT%H%M%S}.276664"\n\n')
+
+
+OTHER_JOB = ("[2026-12-28] [16:57:38.488] [ControllerImplLogger:2956] [info] [router_impl.cpp:563] [0 ms]"
+             "   Pending: [1400166 - BROADCAST /applications/event/raw]\n")
+WAITING = ("[2026-12-28] [18:10:40.615] [ControllerImplLogger:18256] [info] [router_impl.cpp:563] [0 ms]"
+           "   Pending: [{job} - SET /v2/trigger/event]\n")
+
 
 class LogTests(unittest.TestCase):
     def test_marker_found_by_its_process_id(self):
@@ -96,6 +114,23 @@ class LogTests(unittest.TestCase):
     def test_other_process_ids_do_not_count(self):
         self.assertFalse(marker_seen(LOG, 3840))
         self.assertFalse(marker_seen(LOG, 384001))
+
+    def test_events_fired_as_they_happen_have_no_delay(self):
+        self.assertEqual(worst_delay(fired("process_watcher_win.cpp:748", FIRED_AT, FIRED_AT)), timedelta(0))
+
+    def test_the_worst_delay_counts_among_events_fired_on_time(self):
+        late = fired("process_watcher.cpp:23", FIRED_AT, FIRED_AT - timedelta(seconds=642))
+        on_time = fired("process_watcher_win.cpp:748", FIRED_AT, FIRED_AT)
+        self.assertEqual(worst_delay(on_time + late + on_time), timedelta(seconds=642))
+
+    def test_a_log_without_events_has_no_delay(self):
+        self.assertEqual(worst_delay(WAITING.format(job=17)), timedelta(0))
+
+    def test_pending_press_is_the_last_one_waiting(self):
+        self.assertEqual(pending_press(WAITING.format(job=17) + WAITING.format(job=1610523)), 1610523)
+
+    def test_other_pending_jobs_are_not_presses(self):
+        self.assertIsNone(pending_press(OTHER_JOB))
 
     def test_last_log_time_is_the_last_lines_local_time(self):
         self.assertEqual(last_log_time(LOG), datetime(2026, 12, 18, 20, 4, 0, 587000))
@@ -124,6 +159,13 @@ class DisableLoggingTests(unittest.TestCase):
         disable_logging(self.desktop, agent)
 
         self.assertEqual(sorted(self.desktop.iterdir()), sorted([self.old, other]))
+
+    def test_an_export_that_lands_after_the_command_returns_is_removed(self):
+        late = threading.Timer(0.3, self.new.write_text, ["export"])
+        disable_logging(self.desktop, lambda flag: late.start())
+        late.join()
+
+        self.assertEqual(list(self.desktop.iterdir()), [self.old])
 
     def test_the_export_is_removed_even_if_the_command_fails(self):
         def agent(flag):

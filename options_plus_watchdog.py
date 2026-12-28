@@ -1,10 +1,10 @@
 """Restarts the Logi Options+ agent on Windows when it has died, hung, or fallen far behind.
 
-Checks once a minute that the agent runs, and every few minutes that it still reacts: it starts a harmless marker
-process and waits for the agent's verbose log to show the agent noticing it. That log is the only window into the
-agent (its pipe refuses clients that aren't Logitech's), and it grows by ~50 MB an hour under load, so logging is
-on only during a probe, unless something else turned it on. Turning it off makes Options+ zip the log onto the
-desktop, so the watchdog removes that export.
+Checks once a minute that the agent runs, and every few minutes that it still keeps up: it starts a harmless marker
+process and waits for the agent's verbose log to show it noticing that process, with events fired on time and no
+button press stuck. That log is the only window into the agent (its pipe refuses clients that aren't Logitech's),
+and it grows by ~50 MB an hour under load, so logging is on only during a probe, unless something else turned it
+on. Turning it off makes Options+ zip the log onto the desktop, so the watchdog removes that export.
 
 Runs elevated (restarting needs the updater service, which runs as SYSTEM), started at logon by the scheduled task
 that install-watchdog.ps1 registers. Its own log: %LOCALAPPDATA%\\LogiOptionsPlusWatchdog\\watchdog.log.
@@ -16,7 +16,7 @@ import re
 import subprocess
 import time
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Optional
 
@@ -30,7 +30,12 @@ CHECK_EVERY = timedelta(minutes=1)
 PROBE_EVERY = timedelta(minutes=5)
 PROBE_TIMEOUT = timedelta(minutes=2)
 LOG_EXPORTS = "LogiOptionsPlus-*-logs.zip.log"  # what --disable_logging leaves on the desktop
+EXPORT_TIMEOUT = timedelta(seconds=10)
 
+FIRED_EVENT = re.compile(r'^\[(\d{4}-\d\d-\d\d)\] \[(\d\d:\d\d:\d\d)\.\d+\][^\n]*\[process_watcher\w*\.cpp:\d+\]'
+                         r'[^\n]*firing application event.*?^time: "(\d{8}T\d{6})',
+                         re.MULTILINE | re.DOTALL | re.IGNORECASE)
+PENDING_PRESS = re.compile(r"Pending: \[(\d+) - SET /v2/trigger/event\]")
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 LINE_TIME = re.compile(r"^\[(\d{4}-\d\d-\d\d)\] \[(\d\d:\d\d:\d\d\.\d{3})\]", re.MULTILINE)
 
@@ -41,6 +46,12 @@ class Observation:
     updating: bool
     agent_running: bool
     probe_ok: Optional[bool] = None  # None: no probe this time
+
+
+@dataclass(frozen=True)
+class ProbeResult:
+    ok: bool
+    pending_press: Optional[int] = None
 
 
 class Decider:
@@ -82,6 +93,20 @@ class Decider:
 def marker_seen(log_text: str, pid: int) -> bool:
     """Whether the agent logged an application event for the process with this id."""
     return re.search(rf"^\s*process_id: {pid}\s*$", log_text, re.MULTILINE) is not None
+
+
+def worst_delay(log_text: str) -> timedelta:
+    """The longest an event waited before the agent fired it. Its lines are in local time, its event stamps in UTC."""
+    delays = [datetime.strptime(f"{day} {clock}", "%Y-%m-%d %H:%M:%S").astimezone(timezone.utc)
+              - datetime.strptime(stamp, "%Y%m%dT%H%M%S").replace(tzinfo=timezone.utc)
+              for day, clock, stamp in FIRED_EVENT.findall(log_text)]
+    return max(delays, default=timedelta(0))
+
+
+def pending_press(log_text: str) -> Optional[int]:
+    """The job number of the button press or release the agent last reported as waiting."""
+    jobs = PENDING_PRESS.findall(log_text)
+    return int(jobs[-1]) if jobs else None
 
 
 def last_log_time(log_text: str) -> Optional[datetime]:
@@ -177,17 +202,32 @@ def disable_logging(desktop_folder: Path, tell=tell_agent):
     try:
         tell("--disable_logging")
     finally:
-        for export in set(desktop_folder.glob(LOG_EXPORTS)) - before:
-            export.unlink()
+        remove_new_exports(desktop_folder, before)
 
 
-def probe(agent_pid: int, say) -> bool:
-    """Whether the agent notices a new process within PROBE_TIMEOUT."""
+def remove_new_exports(desktop_folder: Path, before: set):
+    """The agent writes the export by itself, often after the command has returned: wait for it."""
+    deadline = time.monotonic() + EXPORT_TIMEOUT.total_seconds()
+    while time.monotonic() < deadline:
+        exports = set(desktop_folder.glob(LOG_EXPORTS)) - before
+        try:
+            for export in exports:
+                export.unlink()
+            if exports:
+                return
+        except PermissionError:
+            pass  # still being written
+        time.sleep(0.2)
+
+
+def probe(agent_pid: int, say, earlier_press: Optional[int] = None) -> ProbeResult:
+    """Whether the agent notices a new process within PROBE_TIMEOUT, fires events no later than that, and no longer
+    has the press that was pending in the probe before."""
     last = last_log_time(tail(agent_log(agent_pid)))
     logging_was_on = last is not None and datetime.now() - last < timedelta(minutes=1)
     if not logging_was_on and not tell_agent("--enable_logging"):
         say("probe: the agent did not answer --enable_logging within 30 s")
-        return False
+        return ProbeResult(ok=False)
     try:
         time.sleep(2)  # let the agent open its log afresh
         log = agent_log(agent_pid)
@@ -197,19 +237,27 @@ def probe(agent_pid: int, say) -> bool:
         started = time.monotonic()
         try:
             seen = ""
-            while time.monotonic() - started < PROBE_TIMEOUT.total_seconds():
+            noticed = False
+            while not noticed and time.monotonic() - started < PROBE_TIMEOUT.total_seconds():
                 time.sleep(2)
                 log = log or agent_log(agent_pid)
                 text, offset = read_from(log, offset)
                 seen += text
-                if marker_seen(seen, marker.pid):
-                    say(f"probe: agent noticed a new process after {time.monotonic() - started:.0f} s")
-                    return True
-                seen = seen[-4096:]  # a match needs only the line, which can be split across reads
-            say(f"probe: agent did not notice a new process within {PROBE_TIMEOUT.total_seconds():.0f} s")
-            return False
+                noticed = marker_seen(seen, marker.pid)
         finally:
             marker.kill()
+        press = pending_press(seen)
+        delay = worst_delay(seen)
+        if not noticed:
+            problem = f"agent did not notice a new process within {PROBE_TIMEOUT.total_seconds():.0f} s"
+        elif delay > PROBE_TIMEOUT:
+            problem = f"agent is firing events {delay.total_seconds():.0f} s late"
+        elif press is not None and press == earlier_press:
+            problem = f"button press {press} is stuck since the last probe"
+        else:
+            problem = None
+        say("probe: " + (problem or f"agent noticed a new process after {time.monotonic() - started:.0f} s"))
+        return ProbeResult(ok=problem is None, pending_press=press)
     finally:
         if not logging_was_on:
             disable_logging(desktop())
@@ -247,18 +295,21 @@ def main():
     say("watchdog started")
     decider = Decider()
     next_probe = datetime.now() + PROBE_EVERY
+    press = None
     while True:
         images = running_images()
         probe_ok = None
         if AGENT_IMAGE in images and datetime.now() >= next_probe:
-            probe_ok = probe(images[AGENT_IMAGE][0], say)
-            # After a miss, look again at once instead of in five minutes.
-            next_probe = datetime.now() + (PROBE_EVERY if probe_ok else timedelta(0))
+            result = probe(images[AGENT_IMAGE][0], say, press)
+            probe_ok, press = result.ok, result.pending_press
+            # After a miss, or with a press that may be stuck, look again at the next check, not in five minutes.
+            next_probe = datetime.now() + (PROBE_EVERY if probe_ok and press is None else timedelta(0))
         seen = observe(images, probe_ok)
         reason = decider.decide(seen, datetime.now())
         if reason:
             say(f"restarting Options+: {reason}")
             restart_options_plus(say)
+            press = None
             next_probe = datetime.now() + PROBE_EVERY
         time.sleep(CHECK_EVERY.total_seconds())
 
@@ -268,5 +319,5 @@ if __name__ == "__main__":
 
     if sys.argv[1:] == ["--probe"]:  # one probe, printed: needs no elevation
         agents = running_images().get(AGENT_IMAGE)
-        sys.exit(0 if agents and probe(agents[0], print) else 1)
+        sys.exit(0 if agents and probe(agents[0], print).ok else 1)
     main()

@@ -47,7 +47,16 @@ The README explains how it works and the facts it relies on; read it first.
   live (agent noticed the marker in 4-14 s, both with logging off and already on). Restart verified from
   the installed task (20:18): agent ended by hand, watchdog restarted Options+ 80 s later (two 1-min checks
   + ~10 s restart); new agent, broker, updater and plugin service, the mouse in `devices.json`, the beta flag
-  kept. Installed on COBOPC 2026-12-18. Still to see: a restart on a real hang or backlog.
+  kept. Installed on COBOPC 2026-12-18. Restart on a real hang seen 2026-12-28 (below).
+- **Agent stuck on a press, and the watchdog late** (2026-12-28, ~18:00): extra buttons dead, no crash, no
+  dump. One `SET /v2/trigger/event` job (1610523) stayed pending for the two minutes sampled, so new presses
+  arrived (`cid 83 pressed`) and did nothing; events were fired ~11 min late (Power Creep's test scripts were
+  spawning bash/sleep/Godot at ~3 events/s); the last app switch was at 17:54:47. The watchdog restarted
+  Options+ at 18:18:50, but its probes at 18:02 and 18:08 had passed: they only looked for the marker process. Why the marker showed then is unknown. The probe
+  now also fails on late events and on a press pending across two probes.
+- Reading the log: a healthy agent fires events from `process_watcher_win.cpp:748`, on time; the stuck one fired
+  held-back events from `process_watcher.cpp:23`, with old `time:` stamps. A fresh agent logged none
+  of the latter in two minutes, so don't wait for it as a sign of health.
 
 ## Working on it
 
