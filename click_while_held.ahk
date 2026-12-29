@@ -2,6 +2,7 @@
 ; `easy_switch_button.py --click-while-held` is held.
 #Requires AutoHotkey v2.0
 #SingleInstance Force
+#NoTrayIcon
 
 *F20:: {
     global held := true

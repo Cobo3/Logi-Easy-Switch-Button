@@ -94,7 +94,7 @@ powershell -ExecutionPolicy Bypass -File .\bind-easy-switch.ps1 -Slot mx-master-
 For the helper, double-click `click_while_held.ahk`, or put a shortcut to it in the Startup folder (`shell:startup`) so
 that it starts at logon.
 
-To undo it, pick another action for the button in Options+, exit the helper from its tray icon and delete the shortcut.
+To undo it, pick another action for the button in Options+, delete the shortcut and end AutoHotkey in Task Manager.
 
 ## Different pointer speeds on each computer
 
