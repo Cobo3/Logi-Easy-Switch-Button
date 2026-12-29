@@ -27,6 +27,10 @@ from pathlib import Path
 EASY_SWITCH_ACTION = "$@Generic___@EasySwitch"
 CARD_ID = "card_easy_switch_button"
 BUTTON_PAGE = "UI_PAGE_BUTTONS"
+
+# click_while_held.ahk clicks for as long as this key is down. No keyboard has it, so nothing else uses it.
+CLICK_WHILE_HELD_KEY = {"code": 111, "displayCharacter": "F20", "virtualKeyId": "VK_F20"}
+
 CUSTOM_GESTURES = "custom_gesture"
 GESTURE_DIRECTIONS = ("up", "down", "left", "right", "click")  # click: pressing without moving
 
@@ -50,6 +54,18 @@ def easy_switch_card(device: str, channel: int) -> dict:
                           "parameters": {"device": device, "channel": str(channel - 1)}},
         },
         "name": f"Easy-Switch to channel {channel}",
+    }
+
+
+def click_while_held_card() -> dict:
+    """A button card that holds down the key click_while_held.ahk waits for, as long as the button is held."""
+    return {
+        "attribute": "MACRO_PLAYBACK",
+        "id": "card_global_presets_keyboard_shortcut",
+        "macro": {"type": "KEYSTROKE", "actionName": CLICK_WHILE_HELD_KEY["displayCharacter"],
+                  "keystroke": {**CLICK_WHILE_HELD_KEY, "modifiers": []}},
+        "name": "ASSIGNMENT_NAME_KEYBOARD_SHORTCUT",
+        "tags": ["PRESET_TAG_KEY_OR_BUTTON"],
     }
 
 
@@ -100,7 +116,7 @@ def _assignments(settings: dict):
         yield from settings[key]["assignments"]
 
 
-def bind_easy_switch(settings: dict, slot_id: str, card: dict) -> int:
+def bind_card(settings: dict, slot_id: str, card: dict) -> int:
     """Puts `card` on `slot_id` in every profile that has that slot; returns how many it changed."""
     targets = [a for a in _assignments(settings) if a["slotId"] == slot_id]
     if not targets:
@@ -224,6 +240,8 @@ def main():
     parser.add_argument("--channel", type=int, help="with --slot: the Easy-Switch channel it switches to, 1 to 3")
     parser.add_argument("--gesture", choices=GESTURE_DIRECTIONS,
                         help="with --slot: bind this direction of the button's custom gestures instead of the whole button")
+    parser.add_argument("--click-while-held", action="store_true",
+                        help="with --slot, and only that: the button left-clicks repeatedly while held (needs click_while_held.ahk)")
     parser.add_argument("--device", action="append",
                         help="mouse to make Smart Actions for, e.g. 2b042 (default: every mouse Options+ has seen)")
     parser.add_argument("--data-folder", type=Path, default=None,
@@ -242,6 +260,16 @@ def main():
         for slot_id, name in slots(settings):
             print(f"{slot_id:40} {name}")
         return
+    if args.data_folder is None and agent_is_running():
+        raise SystemExit("Stop Logi Options+ first: its agent would write over this change.")
+
+    if args.click_while_held:
+        if not args.slot or args.channel or args.gesture:
+            parser.error("--click-while-held goes with --slot, and without --channel or --gesture")
+        backup = _edit(settings_db, lambda data: bind_card(data, args.slot, click_while_held_card()))
+        print(f"{args.slot} now clicks while held. Backup:\n  {backup}")
+        return
+
     if bool(args.slot) != bool(args.channel):
         parser.error("--slot and --channel go together")
     if args.gesture and not args.slot:
@@ -249,8 +277,6 @@ def main():
     devices = args.device or mice(settings)
     if not devices:
         raise SystemExit("Options+ has seen no mouse; name one with --device (the id at the end of its slot names).")
-    if args.data_folder is None and agent_is_running():
-        raise SystemExit("Stop Logi Options+ first: its agent would write over this change.")
 
     def change_settings(data):
         if args.slot:  # first, so an unknown slot stops the run before anything is written
@@ -258,7 +284,7 @@ def main():
             if args.gesture:
                 changed = bind_easy_switch_to_gesture(data, args.slot, args.gesture, card)
             else:
-                changed = bind_easy_switch(data, args.slot, card)
+                changed = bind_card(data, args.slot, card)
             target = f"{args.slot} ({args.gesture})" if args.gesture else args.slot
             print(f"{target} now switches to channel {args.channel} "
                   f"({changed} profile{'s' if changed != 1 else ''}).")

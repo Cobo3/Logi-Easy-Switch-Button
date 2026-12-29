@@ -1,7 +1,8 @@
 import json
 import unittest
+from pathlib import Path
 
-from easy_switch_button import (add_smart_actions, bind_easy_switch, bind_easy_switch_to_gesture, device_of, easy_switch_card,
+from easy_switch_button import (add_smart_actions, bind_card, bind_easy_switch_to_gesture, click_while_held_card, device_of, easy_switch_card,
                                 easy_switch_smart_actions, enable_plugin_actions_beta, enable_plugin_actions_flag,
                                 mice, slots)
 
@@ -45,6 +46,15 @@ class EasySwitchCardTests(unittest.TestCase):
                 easy_switch_card(device="2b042", channel=channel)
 
 
+class ClickWhileHeldCardTests(unittest.TestCase):
+    def test_card_holds_the_key_the_helper_script_waits_for(self):
+        keystroke = click_while_held_card()["macro"]["keystroke"]
+        helper = (Path(__file__).parent / "click_while_held.ahk").read_text(encoding="utf-8")
+
+        self.assertEqual([], keystroke["modifiers"])
+        self.assertIn(f"*{keystroke['displayCharacter']}::", helper)
+
+
 class DeviceOfTests(unittest.TestCase):
     def test_device_id_is_the_end_of_the_slots_device_part(self):
         self.assertEqual("2b042", device_of(THUMB))
@@ -55,7 +65,7 @@ class BindTests(unittest.TestCase):
         data = settings([assignment(THUMB, keystroke_card())], [assignment(THUMB, keystroke_card())])
         card = easy_switch_card(device="2b042", channel=2)
 
-        replaced = bind_easy_switch(data, THUMB, card)
+        replaced = bind_card(data, THUMB, card)
 
         self.assertEqual(2, replaced)
         for key in data["profile_keys"]:
@@ -68,7 +78,7 @@ class BindTests(unittest.TestCase):
         other = assignment("mx-master-4-2b042_c83", keystroke_card())
         data = settings([assignment(THUMB, keystroke_card()), other])
 
-        bind_easy_switch(data, THUMB, easy_switch_card(device="2b042", channel=2))
+        bind_card(data, THUMB, easy_switch_card(device="2b042", channel=2))
 
         self.assertEqual(keystroke_card(), data["profile-0"]["assignments"][1]["card"])
 
@@ -76,7 +86,7 @@ class BindTests(unittest.TestCase):
         data = settings([assignment(THUMB, keystroke_card())])
 
         with self.assertRaises(KeyError):
-            bind_easy_switch(data, "mx-master-4-2b042_c999", easy_switch_card(device="2b042", channel=2))
+            bind_card(data, "mx-master-4-2b042_c999", easy_switch_card(device="2b042", channel=2))
         self.assertEqual(keystroke_card(), data["profile-0"]["assignments"][0]["card"])
 
 

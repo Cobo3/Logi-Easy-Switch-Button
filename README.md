@@ -80,6 +80,20 @@ It checks first that the slot (if given) exists, finds `features_cache.json` and
 `logioptionsplus_agent`, and stops without changing anything if any of them is missing. Then it stops the
 agent (`launchctl bootout`), edits, and starts it again (`launchctl bootstrap`).
 
+## A button that left-clicks repeatedly while held (Windows)
+
+Options+ has no action that repeats a click, so this takes two parts: the button is bound to F20, a key no keyboard
+has, which Options+ should hold down as long as the button is held; and `click_while_held.ahk` (AutoHotkey v2) clicks,
+about 16 times a second (`HALF_PERIOD_MS`), while F20 is down. A real left click also stops it, in case Options+
+loses the button's release. It can't click in windows that run elevated, because the helper doesn't.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\install-click-while-held.ps1                                          # start the helper, now and at logon
+powershell -ExecutionPolicy Bypass -File .\bind-easy-switch.ps1 -Slot mx-master-4-2b042_c195 -ClickWhileHeld     # bind the button (elevated)
+```
+
+To undo it, pick another action for the button in Options+ and run `install-click-while-held.ps1 -Uninstall`.
+
 ## Different pointer speeds on each computer
 
 The mouse keeps its DPI in itself, not per computer. After a switch it arrives at the other computer
@@ -166,8 +180,10 @@ elevation needed: `python options_plus_watchdog.py --probe`.
 
 ## Open questions
 
-- Easy-Switch on a custom gesture is untested with a real gesture (2026-12-29); so is the Mac script since its
-  slot argument was repaired that day (it had been ignored).
+- Click while held is untested with a real button press (2026-12-29): whether Options+ holds F20 down for as long as
+  the button is held.
+- The Mac script is untested since its slot argument was repaired (2026-12-29; it had been ignored), and so are
+  custom gestures on the Mac.
 - macOS Smart Actions are untested: whether the agent there takes `platform: OSX` for them.
 - Whether Options+ rewrites `features_cache.json` when it fetches its online flags (it held through a
   restart). If the button stops working one day, check that the flag is still in that file.

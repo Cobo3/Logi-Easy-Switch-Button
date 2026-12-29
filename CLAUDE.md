@@ -54,13 +54,15 @@ The README explains how it works and the facts it relies on; read it first.
   spawning bash/sleep/Godot at ~3 events/s); the last app switch was at 17:54:47. The watchdog restarted
   Options+ at 18:18:50, but its probes at 18:02 and 18:08 had passed: they only looked for the marker process. Why the marker showed then is unknown. The probe
   now also fails on late events and on a press pending across two probes.
-- **Custom gestures** (2026-12-29): `--gesture` binds Easy-Switch to one direction; written and tested on a copy of
-  the settings, not yet with a real gesture. Why not from the UI: its app.asar hides Smart Actions there with a
+- **Custom gestures** (2026-12-29): `--gesture` binds Easy-Switch to one direction; works on Windows with a real
+  gesture (Toni, 2026-12-29), so the agent plays an LPS_ACTION card nested in a gesture. Why not from the UI: its app.asar hides Smart Actions there with a
   hard-coded check and is integrity-checked (Electron fuse on; the hash is inside Logitech's signed exe). The
   one other way in is adding cards to `C:\Program Files\LogiOptionsPlus\data\card_presets\card_presets_win.json`,
   which fills the action lists: untried, needs admin, every update replaces it, and its sha256 is listed in
   `installation.json`. A Smart Action on a button is stored as `{"attribute": "MACRO_REF", "id": <its id>, ...}`;
   whether the agent resolves one nested in a gesture is unknown, so the tool writes the LPS_ACTION card itself.
+- **Click while held** (2026-12-29): slot `mx-master-4-2b042_c195` (the front thumb button) → F20 →
+  `click_while_held.ahk`. Its hotkeys were checked with simulated F20 presses; not yet with the real button.
 - Reading the log: a healthy agent fires events from `process_watcher_win.cpp:748`, on time; the stuck one fired
   held-back events from `process_watcher.cpp:23`, with old `time:` stamps. A fresh agent logged none
   of the latter in two minutes, so don't wait for it as a sign of health.
