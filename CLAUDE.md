@@ -64,7 +64,7 @@ The README explains how it works and the facts it relies on; read it first.
 - **Click while held** (2026-12-29): slot `mx-master-4-2b042_c195` (the front thumb button) → F20 →
   `click_while_held.ahk`. Works with the real button (Toni, 2026-12-29), so Options+ holds
   a KEYSTROKE card's key down while the button is held. On COBOPC it runs from `D:\AHK Scripts\Click While Held.ahk`,
-  a copy: after changing it here, run `install-click-while-held.ps1 -Folder 'D:\AHK Scripts'`.
+  a copy: copy it there again after changing it here. `Click while held.lnk` in the Startup folder starts it.
 - Reading the log: a healthy agent fires events from `process_watcher_win.cpp:748`, on time; the stuck one fired
   held-back events from `process_watcher.cpp:23`, with old `time:` stamps. A fresh agent logged none
   of the latter in two minutes, so don't wait for it as a sign of health.

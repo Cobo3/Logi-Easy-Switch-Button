@@ -84,18 +84,17 @@ agent (`launchctl bootout`), edits, and starts it again (`launchctl bootstrap`).
 
 Options+ has no action that repeats a click, so this takes two parts: the button is bound to F20, a key no keyboard
 has, which Options+ holds down as long as the button is held; and `click_while_held.ahk` (AutoHotkey v2) clicks,
-about 16 times a second (`HALF_PERIOD_MS`), while F20 is down. A real left click also stops it, in case Options+
+about 16 times a second (its two `Sleep`s), while F20 is down. A real left click also stops it, in case Options+
 loses the button's release. It can't click in windows that run elevated, because the helper doesn't.
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\install-click-while-held.ps1                                          # start the helper, now and at logon
 powershell -ExecutionPolicy Bypass -File .\bind-easy-switch.ps1 -Slot mx-master-4-2b042_c195 -ClickWhileHeld     # bind the button (elevated)
 ```
 
-`install-click-while-held.ps1 -Folder 'D:\AHK Scripts'` keeps the script that runs in that folder instead (a copy, as
-"Click While Held.ahk"; run it again after changing the script here).
+For the helper, double-click `click_while_held.ahk`, or put a shortcut to it in the Startup folder (`shell:startup`) so
+that it starts at logon.
 
-To undo it, pick another action for the button in Options+ and run `install-click-while-held.ps1 -Uninstall`.
+To undo it, pick another action for the button in Options+, exit the helper from its tray icon and delete the shortcut.
 
 ## Different pointer speeds on each computer
 
