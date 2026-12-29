@@ -83,7 +83,7 @@ agent (`launchctl bootout`), edits, and starts it again (`launchctl bootstrap`).
 ## A button that left-clicks repeatedly while held (Windows)
 
 Options+ has no action that repeats a click, so this takes two parts: the button is bound to F20, a key no keyboard
-has, which Options+ should hold down as long as the button is held; and `click_while_held.ahk` (AutoHotkey v2) clicks,
+has, which Options+ holds down as long as the button is held; and `click_while_held.ahk` (AutoHotkey v2) clicks,
 about 16 times a second (`HALF_PERIOD_MS`), while F20 is down. A real left click also stops it, in case Options+
 loses the button's release. It can't click in windows that run elevated, because the helper doesn't.
 
@@ -91,6 +91,9 @@ loses the button's release. It can't click in windows that run elevated, because
 powershell -ExecutionPolicy Bypass -File .\install-click-while-held.ps1                                          # start the helper, now and at logon
 powershell -ExecutionPolicy Bypass -File .\bind-easy-switch.ps1 -Slot mx-master-4-2b042_c195 -ClickWhileHeld     # bind the button (elevated)
 ```
+
+`install-click-while-held.ps1 -Folder 'D:\AHK Scripts'` keeps the script that runs in that folder instead (a copy, as
+"Click While Held.ahk"; run it again after changing the script here).
 
 To undo it, pick another action for the button in Options+ and run `install-click-while-held.ps1 -Uninstall`.
 
@@ -180,8 +183,6 @@ elevation needed: `python options_plus_watchdog.py --probe`.
 
 ## Open questions
 
-- Click while held is untested with a real button press (2026-12-29): whether Options+ holds F20 down for as long as
-  the button is held.
 - The Mac script is untested since its slot argument was repaired (2026-12-29; it had been ignored), and so are
   custom gestures on the Mac.
 - macOS Smart Actions are untested: whether the agent there takes `platform: OSX` for them.
