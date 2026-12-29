@@ -27,6 +27,8 @@ from pathlib import Path
 EASY_SWITCH_ACTION = "$@Generic___@EasySwitch"
 CARD_ID = "card_easy_switch_button"
 BUTTON_PAGE = "UI_PAGE_BUTTONS"
+CUSTOM_GESTURES = "custom_gesture"
+GESTURE_DIRECTIONS = ("up", "down", "left", "right", "click")  # click: pressing without moving
 
 # The agent plays LPS_ACTION macros only while the beta feature lps_integration is enabled, and offers that
 # beta feature only while the feature flag lps_beta_integration_enabled is on (it defaults to off).
@@ -107,6 +109,18 @@ def bind_easy_switch(settings: dict, slot_id: str, card: dict) -> int:
         assignment["card"] = card
         assignment["cardId"] = card["id"]
     return len(targets)
+
+
+def bind_easy_switch_to_gesture(settings: dict, slot_id: str, direction: str, card: dict) -> int:
+    """Puts `card` on one direction of `slot_id`'s custom gestures, in every profile where the button is set to
+    them; returns how many it changed. The Options+ UI hides Smart Actions there, but the agent plays the card."""
+    gestures = [a["card"]["nestedCards"][CUSTOM_GESTURES] for a in _assignments(settings)
+                if a["slotId"] == slot_id and a["card"].get("selectedNestedCard") == CUSTOM_GESTURES]
+    if not gestures:
+        raise KeyError(f"No profile has {slot_id} set to Custom gestures. Choose that for the button in Options+ first.")
+    for gesture in gestures:
+        gesture["nestedCards"][direction] = card
+    return len(gestures)
 
 
 def enable_plugin_actions_flag(features_cache: dict):
@@ -208,6 +222,8 @@ def main():
     parser.add_argument("--list", action="store_true", help="list the button slots and exit")
     parser.add_argument("--slot", help="also bind this button slot directly, e.g. mx-master-4-2b042_c416 (the thumb button)")
     parser.add_argument("--channel", type=int, help="with --slot: the Easy-Switch channel it switches to, 1 to 3")
+    parser.add_argument("--gesture", choices=GESTURE_DIRECTIONS,
+                        help="with --slot: bind this direction of the button's custom gestures instead of the whole button")
     parser.add_argument("--device", action="append",
                         help="mouse to make Smart Actions for, e.g. 2b042 (default: every mouse Options+ has seen)")
     parser.add_argument("--data-folder", type=Path, default=None,
@@ -228,6 +244,8 @@ def main():
         return
     if bool(args.slot) != bool(args.channel):
         parser.error("--slot and --channel go together")
+    if args.gesture and not args.slot:
+        parser.error("--gesture needs --slot and --channel")
     devices = args.device or mice(settings)
     if not devices:
         raise SystemExit("Options+ has seen no mouse; name one with --device (the id at the end of its slot names).")
@@ -237,8 +255,12 @@ def main():
     def change_settings(data):
         if args.slot:  # first, so an unknown slot stops the run before anything is written
             card = easy_switch_card(device_of(args.slot), args.channel)
-            changed = bind_easy_switch(data, args.slot, card)
-            print(f"{args.slot} now switches to channel {args.channel} "
+            if args.gesture:
+                changed = bind_easy_switch_to_gesture(data, args.slot, args.gesture, card)
+            else:
+                changed = bind_easy_switch(data, args.slot, card)
+            target = f"{args.slot} ({args.gesture})" if args.gesture else args.slot
+            print(f"{target} now switches to channel {args.channel} "
                   f"({changed} profile{'s' if changed != 1 else ''}).")
         enable_plugin_actions_beta(data)
     backups = [_edit(settings_db, change_settings)]

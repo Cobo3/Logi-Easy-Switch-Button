@@ -29,6 +29,17 @@ its action list shows them under *Smart Actions*. Smart Actions live in `macros.
 (both one row in table `data`, a JSON blob). Running the script again replaces them rather than adding
 copies. With `--slot` it also writes the card straight into one button's slot in `settings.db`.
 
+### Custom gestures
+
+A button's custom gestures (hold it and move the mouse) are the one place where Options+ does not offer Smart
+Actions. That is a fixed check in its UI (`renderMacrosCardsDropDown` returns nothing while a custom gesture is
+selected), which no setting changes, and Options+ verifies its UI files, so the script doesn't touch them. Instead,
+`--gesture up|down|left|right|click` (with `--slot`) writes the Easy-Switch card into that direction: in
+`settings.db`, the slot's `card.nestedCards.custom_gesture.nestedCards.<direction>`. The button must already be set
+to Custom gestures in Options+. To undo one, pick another action for that direction in Options+.
+
+### The beta feature it needs
+
 The agent plays LPS_ACTION macros only while a beta feature is on, so the script also turns that on:
 
 - the feature flag `lps_beta_integration_enabled`, added to `featureFlags` in the agent's feature-flag
@@ -52,6 +63,7 @@ lifts it for that one run only:
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\bind-easy-switch.ps1                                         # add the Smart Actions
 powershell -ExecutionPolicy Bypass -File .\bind-easy-switch.ps1 -Slot mx-master-4-2b042_c416 -Channel 2  # and bind the thumb button to channel 2
+powershell -ExecutionPolicy Bypass -File .\bind-easy-switch.ps1 -Slot mx-master-4-2b042_c195 -Channel 2 -Gesture left  # or one custom gesture of a button
 ```
 
 ## macOS (works, 2026-12-06)
@@ -61,6 +73,7 @@ Run, as yourself (it asks for your password once, with sudo, to write the root-o
 ```sh
 bash bind-easy-switch-mac.sh                              # add the Smart Actions
 bash bind-easy-switch-mac.sh mx-master-4-2b042_c416 1     # and bind the thumb button to channel 1 (the PC)
+bash bind-easy-switch-mac.sh mx-master-4-2b042_c195 1 left  # or one custom gesture of a button
 ```
 
 It checks first that the slot (if given) exists, finds `features_cache.json` and the launch agent that runs
@@ -153,6 +166,8 @@ elevation needed: `python options_plus_watchdog.py --probe`.
 
 ## Open questions
 
+- Easy-Switch on a custom gesture is untested with a real gesture (2026-12-29); so is the Mac script since its
+  slot argument was repaired that day (it had been ignored).
 - macOS Smart Actions are untested: whether the agent there takes `platform: OSX` for them.
 - Whether Options+ rewrites `features_cache.json` when it fetches its online flags (it held through a
   restart). If the button stops working one day, check that the flag is still in that file.

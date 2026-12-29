@@ -1,7 +1,7 @@
 import json
 import unittest
 
-from easy_switch_button import (add_smart_actions, bind_easy_switch, device_of, easy_switch_card,
+from easy_switch_button import (add_smart_actions, bind_easy_switch, bind_easy_switch_to_gesture, device_of, easy_switch_card,
                                 easy_switch_smart_actions, enable_plugin_actions_beta, enable_plugin_actions_flag,
                                 mice, slots)
 
@@ -78,6 +78,43 @@ class BindTests(unittest.TestCase):
         with self.assertRaises(KeyError):
             bind_easy_switch(data, "mx-master-4-2b042_c999", easy_switch_card(device="2b042", channel=2))
         self.assertEqual(keystroke_card(), data["profile-0"]["assignments"][0]["card"])
+
+
+def gesture_card(selected="custom_gesture"):
+    directions = {direction: keystroke_card() for direction in ("up", "down", "left", "right", "click")}
+    return {"attribute": "ONE_OF", "id": "card_global_presets_one_of_gesture_button", "name": "ASSIGNMENT_NAME_GESTURE",
+            "nestedCards": {"custom_gesture": {"attribute": "ADAPTER_4WAYS", "nestedCards": directions},
+                            "pan": {"attribute": "ADAPTER_4WAYS", "nestedCards": {"left": keystroke_card()}}},
+            "selectedNestedCard": selected}
+
+
+class BindGestureTests(unittest.TestCase):
+    CARD = easy_switch_card(device="2b042", channel=2)
+
+    def test_binds_only_that_direction_of_the_buttons_custom_gestures(self):
+        data = settings([assignment(THUMB, gesture_card())])
+
+        changed = bind_easy_switch_to_gesture(data, THUMB, "left", self.CARD)
+
+        expected = gesture_card()
+        expected["nestedCards"]["custom_gesture"]["nestedCards"]["left"] = self.CARD
+        self.assertEqual(1, changed)
+        self.assertEqual(assignment(THUMB, expected), data["profile-0"]["assignments"][0])
+
+    def test_profiles_where_the_button_does_something_else_are_left_alone(self):
+        data = settings([assignment(THUMB, gesture_card())], [assignment(THUMB, keystroke_card())])
+
+        self.assertEqual(1, bind_easy_switch_to_gesture(data, THUMB, "up", self.CARD))
+        self.assertEqual(keystroke_card(), data["profile-1"]["assignments"][0]["card"])
+
+    def test_a_button_without_custom_gestures_is_refused_and_nothing_changes(self):
+        for card in (keystroke_card(), gesture_card(selected="pan")):
+            data = settings([assignment(THUMB, card)])
+            before = json.dumps(data)
+
+            with self.assertRaisesRegex(KeyError, "Custom gestures"):
+                bind_easy_switch_to_gesture(data, THUMB, "left", self.CARD)
+            self.assertEqual(before, json.dumps(data))
 
 
 class PluginActionsTests(unittest.TestCase):

@@ -1,14 +1,19 @@
 #!/bin/bash
 # Stops Logi Options+, adds Smart Actions "Easy-Switch to channel 1" to 3 (then any button can get one from the
 # Options+ UI), optionally binds a channel straight to a button, and starts Options+ again (macOS).
-# Usage: ./bind-easy-switch-mac.sh [slot channel]     e.g. mx-master-4-2b042_c416 1
+# Usage: ./bind-easy-switch-mac.sh [slot channel [gesture]]     e.g. mx-master-4-2b042_c416 1
+# With a gesture (up, down, left, right or click) it binds only that custom gesture of the button.
 # Run it as yourself, not with sudo: it asks for your password only to edit Options+'s feature-flag cache,
 # which lives outside your home folder. Nothing changes until every check below has passed.
 set -euo pipefail
 
 SLOT="${1:-}"
 CHANNEL="${2:-}"
+GESTURE="${3:-}"
 [ -z "$SLOT" ] || [ -n "$CHANNEL" ] || { echo "Give the channel too: $0 $SLOT <1-3>" >&2; exit 1; }
+BINDING=()
+[ -z "$SLOT" ] || BINDING+=(--slot "$SLOT" --channel "$CHANNEL")
+[ -z "$GESTURE" ] || BINDING+=(--gesture "$GESTURE")
 HERE="$(cd "$(dirname "$0")" && pwd)"
 TOOL="$HERE/easy_switch_button.py"
 AGENT=logioptionsplus_agent
@@ -18,8 +23,8 @@ fail() { echo "Stopped, nothing changed: $*" >&2; exit 1; }
 command -v python3 >/dev/null && python3 -c 'import sqlite3' 2>/dev/null \
     || fail "python3 is missing (xcode-select --install provides one)."
 
-# Check: the button slot exists in Options+'s settings.
-python3 -I "$TOOL" --list | grep -q "^$SLOT " \
+# Check: the button slot (if given) exists in Options+'s settings.
+[ -z "$SLOT" ] || python3 -I "$TOOL" --list | grep -q "^$SLOT " \
     || fail "no button slot $SLOT. These are the slots: $(python3 -I "$TOOL" --list)"
 
 # Check: the agent's feature-flag cache (on Options+ 3.0 it is /Library/Application Support/Logi/LogiOptionsPlus/).
